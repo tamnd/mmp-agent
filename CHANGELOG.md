@@ -4,6 +4,8 @@ All changes that a user can see are in this file. The format follows Keep a Chan
 
 ## Unreleased
 
+## v0.0.15 - 2026-11-29
+
 ### Added
 
 - `mmp agent eval` runs the eval sets of spec 10.9 on a runner: the 50 statements of `eval/statements`, each as a faithful and a planted question, and the 60 definitions of `eval/audit`. It reads the verdict from the last `verdict:` line of the runner, sums the cost from `agent/ledger.jsonl`, and writes `records/eval/DATE-LABEL.json` with the pass rate of each set and the cost, and the answers in a `.jsonl`. With `-baseline`, it fails if a set drops by more than 5 points. The runner `constant:VERDICT` gives a baseline with no model, and `-limit` runs a trial with no record.
