@@ -312,12 +312,12 @@ type TopTheorem struct {
 	Milestone string
 }
 
-// TopTheorems are the theorems of the trust report, spec 14.2. The statement is empty when the table of spec 06.2 has no statement for the theorem: toric flips and their termination, the lemma O-R4-1 and the toric case of S52 (Target T). The toric cone theorem proves the pinned statement of mmp-lean, MinimalModel/Statements/Toric.lean, and MinimalModel.toricMMP proves the pinned statement of S39, MinimalModel/Statements/ToricMMP.lean. The names are those of mmp-lean: the flip theorem is MinimalModel.Toric.Fan.IsExtremalRay.flipExists, and the termination of toric steps is MinimalModel.Toric.not_exists_infinite_toricStep.
+// TopTheorems are the theorems of the trust report, spec 14.2. The statement is empty when mmp-lean has no pinned statement for the theorem: the lemma O-R4-1 and the toric case of S52 (Target T). The toric cone theorem proves the pinned statement of mmp-lean, MinimalModel/Statements/Toric.lean, and MinimalModel.toricMMP proves the pinned statement of S39, MinimalModel/Statements/ToricMMP.lean. MinimalModel.Toric.toricFlipExists and MinimalModel.Toric.toricTermination prove the pinned statements of toric flips and of the termination of toric steps, MinimalModel/Statements/ToricFlip.lean (tamnd/mmp-lean#135).
 var TopTheorems = []TopTheorem{
 	{"MinimalModel.Toric.toricConeTheorem", "MinimalModel.Toric.ToricConeTheorem", "S2"},
 	{"MinimalModel.shokurovLemma", "", "S3"},
-	{"MinimalModel.Toric.Fan.IsExtremalRay.flipExists", "", "S4"},
-	{"MinimalModel.Toric.not_exists_infinite_toricStep", "", "S4"},
+	{"MinimalModel.Toric.toricFlipExists", "MinimalModel.Toric.ToricFlipExists", "S4"},
+	{"MinimalModel.Toric.toricTermination", "MinimalModel.Toric.ToricTermination", "S4"},
 	{"MinimalModel.toricMMP", "MinimalModel.ToricMMP", "S4"},
 	{"MinimalModel.Surface.castelnuovo", "MinimalModel.Castelnuovo", "S5"},
 	{"MinimalModel.Surface.minimalModel", "MinimalModel.SurfaceMMP", "S5"},
