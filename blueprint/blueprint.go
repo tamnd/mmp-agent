@@ -234,6 +234,62 @@ type Fidelity struct {
 	Checks    map[string]bool `json:"checks"`              // the result of each check, for example "F1": true
 	Pass      bool            `json:"pass"`                // all the checks of the class passed
 	Reviewers []Reviewer      `json:"reviewers,omitempty"` // the people who signed check F6
+	F5        *Signoff        `json:"f5,omitempty"`        // the person who compared the round trip of check F5
+}
+
+// Signoff is a person who signed check F5 of a statement: the person compared the English of the round trip with the docstring and with KM98 or the source paper, spec 06.3.
+type Signoff struct {
+	Name string `json:"name"`
+	Date string `json:"date"` // YYYY-MM-DD
+}
+
+// Problem returns why the sign-off is not complete, or "" when it has a name and a date.
+func (s *Signoff) Problem() string {
+	switch {
+	case s == nil:
+		return "it has no sign-off"
+	case strings.TrimSpace(s.Name) == "":
+		return "the sign-off has no name"
+	case !isDate(s.Date):
+		return fmt.Sprintf("the date %q of the sign-off is not YYYY-MM-DD", s.Date)
+	}
+	return ""
+}
+
+// Problem returns why the reviewer is not complete, or "" when the reviewer has a name, a group and a date.
+func (r Reviewer) Problem() string {
+	switch {
+	case strings.TrimSpace(r.Name) == "":
+		return "a reviewer has no name"
+	case strings.TrimSpace(r.Group) == "":
+		return fmt.Sprintf("the reviewer %s has no group", r.Name)
+	case !isDate(r.Date):
+		return fmt.Sprintf("the date %q of the reviewer %s is not YYYY-MM-DD", r.Date, r.Name)
+	}
+	return ""
+}
+
+// SignoffProblems returns the problems of the sign-offs of F5 and F6, whatever the class: F5 yes needs a sign-off with a name and a date, F6 yes needs two reviewers with a name, a group and a date, and a sign-off of F5 needs F5 yes.
+func (f Fidelity) SignoffProblems() []string {
+	var out []string
+	if f.Checks["F5"] {
+		if pr := f.F5.Problem(); pr != "" {
+			out = append(out, "F5 is yes, but "+pr+"; F5 needs the name and the date of the person who compared the round trip")
+		}
+	} else if f.F5 != nil {
+		out = append(out, "it has a sign-off of F5, but F5 is no")
+	}
+	if f.Checks["F6"] {
+		if len(f.Reviewers) < 2 {
+			out = append(out, "F6 is yes, but it has fewer than two reviewers")
+		}
+		for _, r := range f.Reviewers {
+			if pr := r.Problem(); pr != "" {
+				out = append(out, "F6 is yes, but "+pr)
+			}
+		}
+	}
+	return out
 }
 
 // Reviewer is a person who signed check F6 of a statement: the Lean statement means the docstring.
@@ -293,7 +349,7 @@ func RequiredChecks(class string, top bool) []string {
 	return nil
 }
 
-// Missing returns the reasons why the entry does not pass the checks of its class. The entry of the statement name passes when the list is empty. F6 counts only with two reviewers, and for an open or a claimed statement the two reviewers must be from two groups.
+// Missing returns the reasons why the entry does not pass the checks of its class. The entry of the statement name passes when the list is empty. F5 counts only with the name and the date of the person who compared the round trip. F6 counts only with two reviewers that have a name, a group and a date, and for an open or a claimed statement the two reviewers must be from two groups.
 func (f Fidelity) Missing(name string) []string {
 	req := RequiredChecks(f.Class, IsTopStatement(name))
 	if req == nil {
@@ -305,16 +361,26 @@ func (f Fidelity) Missing(name string) []string {
 			out = append(out, c+" is not passed")
 			continue
 		}
+		if c == "F5" {
+			if f.F5.Problem() != "" {
+				out = append(out, "F5 needs the name and the date of the person who compared the round trip")
+			}
+			continue
+		}
 		if c != "F6" {
 			continue
 		}
 		groups := map[string]bool{}
+		signed := 0
 		for _, r := range f.Reviewers {
-			groups[r.Group] = true
+			if r.Problem() == "" {
+				groups[r.Group] = true
+				signed++
+			}
 		}
 		switch {
-		case len(f.Reviewers) < 2:
-			out = append(out, "F6 needs two reviewers")
+		case signed < 2:
+			out = append(out, "F6 needs two reviewers with a name, a group and a date")
 		case f.Class != "theorem" && len(groups) < 2:
 			out = append(out, "F6 of an open or a claimed statement needs reviewers from two groups")
 		}
@@ -789,6 +855,9 @@ func (p *Project) Check() []string {
 		if RequiredChecks(f.Class, false) == nil {
 			out = append(out, fmt.Sprintf("records/fidelity.json: %s: the class %q is not one of %s", name, f.Class, strings.Join(FidelityClasses, ", ")))
 			continue
+		}
+		for _, pr := range f.SignoffProblems() {
+			out = append(out, fmt.Sprintf("records/fidelity.json: %s: %s", name, pr))
 		}
 		if m := f.Missing(name); f.Pass && len(m) > 0 {
 			out = append(out, fmt.Sprintf("records/fidelity.json: %s: pass is true, but %s", name, strings.Join(m, "; ")))

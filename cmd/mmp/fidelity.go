@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/tamnd/mmp-agent/blueprint"
 )
@@ -237,6 +238,9 @@ func writeFidelity(w io.Writer, r fidelityRow) {
 	fmt.Fprintf(w, "class: %s\n", r.Entry.Class)
 	fmt.Fprintf(w, "needs: %s\n", strings.Join(blueprint.RequiredChecks(r.Entry.Class, blueprint.IsTopStatement(r.Name)), ", "))
 	fmt.Fprintf(w, "checks: %s\n", checksText(r.Entry, r.Name))
+	if s := r.Entry.F5; s != nil {
+		fmt.Fprintf(w, "F5 compared by: %s, %s\n", s.Name, s.Date)
+	}
 	for _, rv := range r.Entry.Reviewers {
 		fmt.Fprintf(w, "reviewer: %s, %s, %s\n", rv.Name, rv.Group, rv.Date)
 	}
@@ -254,9 +258,11 @@ func fidelitySet(args []string, stdout, stderr io.Writer) error {
 	class := fs.String("class", "", "the class of the statement: "+strings.Join(blueprint.FidelityClasses, ", ")+" (default: from the kind of the node)")
 	var reviewers multiFlag
 	fs.Var(&reviewers, "reviewer", "a reviewer of F6 as \"name|group|YYYY-MM-DD\"; give -reviewer again for more than one")
+	comparer := fs.String("comparer", "", "the person who compared the round trip of F5 with the docstring, as \"name|YYYY-MM-DD\"; F5=true needs it")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: mmp fidelity set [flags] <Lean name | node tag> [F2=true ...]")
 		fmt.Fprintln(stderr, "F1 is computed from records/lean.json. A person sets F2 to F7.")
+		fmt.Fprintln(stderr, "F5=true needs -comparer, and F6=true needs two -reviewer flags. F5=false removes the sign-off of F5.")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -285,10 +291,32 @@ func fidelitySet(args []string, stdout, stderr io.Writer) error {
 	var revs []blueprint.Reviewer
 	for _, s := range reviewers {
 		parts := strings.Split(s, "|")
-		if len(parts) != 3 || strings.TrimSpace(parts[0]) == "" || strings.TrimSpace(parts[1]) == "" || !dateRE.MatchString(strings.TrimSpace(parts[2])) {
+		if len(parts) != 3 || strings.TrimSpace(parts[0]) == "" || strings.TrimSpace(parts[1]) == "" {
 			return fmt.Errorf("%w: the reviewer %q is not \"name|group|YYYY-MM-DD\"", errUsage, s)
 		}
-		revs = append(revs, blueprint.Reviewer{Name: strings.TrimSpace(parts[0]), Group: strings.TrimSpace(parts[1]), Date: strings.TrimSpace(parts[2])})
+		date, err := signDate(strings.TrimSpace(parts[2]))
+		if err != nil {
+			return fmt.Errorf("%w: the reviewer %q: %v", errUsage, s, err)
+		}
+		revs = append(revs, blueprint.Reviewer{Name: strings.TrimSpace(parts[0]), Group: strings.TrimSpace(parts[1]), Date: date})
+	}
+	var signoff *blueprint.Signoff
+	if *comparer != "" {
+		v, given := sets["F5"]
+		if !given || !v {
+			return fmt.Errorf("%w: -comparer signs F5, so it needs F5=true", errUsage)
+		}
+		parts := strings.Split(*comparer, "|")
+		if len(parts) != 2 || strings.TrimSpace(parts[0]) == "" {
+			return fmt.Errorf("%w: the comparer %q is not \"name|YYYY-MM-DD\"", errUsage, *comparer)
+		}
+		date, err := signDate(strings.TrimSpace(parts[1]))
+		if err != nil {
+			return fmt.Errorf("%w: the comparer %q: %v", errUsage, *comparer, err)
+		}
+		signoff = &blueprint.Signoff{Name: strings.TrimSpace(parts[0]), Date: date}
+	} else if sets["F5"] {
+		return fmt.Errorf("%w: F5=true needs the person who compared the round trip and the date, with -comparer \"name|YYYY-MM-DD\"", errUsage)
 	}
 	p, err := blueprint.Load(*content)
 	if err != nil {
@@ -311,6 +339,12 @@ func fidelitySet(args []string, stdout, stderr io.Writer) error {
 	f.Checks = copyChecks(f.Checks)
 	for k, v := range sets {
 		f.Checks[k] = v
+	}
+	if v, ok := sets["F5"]; ok {
+		f.F5 = nil
+		if v {
+			f.F5 = signoff
+		}
 	}
 	for _, rv := range revs {
 		if !hasReviewer(f.Reviewers, rv.Name) {
@@ -416,6 +450,18 @@ func writeFidelityRecord(content string, m map[string]blueprint.Fidelity) error 
 		return err
 	}
 	return os.WriteFile(dst, append(out, '\n'), 0o644) // #nosec G306 -- a public record
+}
+
+// signDate checks the date of a sign-off: a real date in the form YYYY-MM-DD, not after today in any time zone. A person signs on the day of the comparison, so a date in the future is a mistake.
+func signDate(s string) (string, error) {
+	d, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return "", fmt.Errorf("the date %q is not a date YYYY-MM-DD", s)
+	}
+	if d.After(time.Now().UTC().Add(14 * time.Hour)) {
+		return "", fmt.Errorf("the date %s is after today", s)
+	}
+	return s, nil
 }
 
 func hasReviewer(list []blueprint.Reviewer, name string) bool {

@@ -10,7 +10,7 @@ import (
 	"github.com/tamnd/mmp-agent/blueprint"
 )
 
-// contentTree writes a small content repository: a top statement, a plain statement, a statement with sorry, a conjecture and a definition.
+// contentTree writes a small content repository: a top statement, a plain statement, a statement with sorry, a conjecture, a definition, a statement with a non-standard axiom and a plain statement for the sign-off of F5.
 func contentTree(t *testing.T, fidelity string) string {
 	t.Helper()
 	root := t.TempDir()
@@ -23,13 +23,15 @@ func contentTree(t *testing.T, fidelity string) string {
 	node("MM00000004", "conjecture", "MinimalModel.Open", "")
 	node("MM00000005", "definition", "MinimalModel.WeilGroup", "")
 	node("MM00000006", "theorem", "MinimalModel.Axiom", "")
+	node("MM00000007", "theorem", "MinimalModel.Signed", "")
 	writeFile(t, filepath.Join(root, "records", "lean.json"), `{"repository":"https://github.com/tamnd/mmp-lean","commit":"`+goodCommit+`","toolchain":"4.35.0","decls":{
 "MinimalModel.Castelnuovo":{"kind":"def","axioms":["propext","Classical.choice","Quot.sound"]},
 "MinimalModel.LocalExistence":{"kind":"def","axioms":["propext"]},
 "MinimalModel.Broken":{"kind":"def","axioms":["sorryAx"]},
 "MinimalModel.Open":{"kind":"def","axioms":[]},
 "MinimalModel.WeilGroup":{"kind":"def","axioms":[]},
-"MinimalModel.Axiom":{"kind":"def","axioms":["MinimalModel.myAxiom"]}}}`)
+"MinimalModel.Axiom":{"kind":"def","axioms":["MinimalModel.myAxiom"]},
+"MinimalModel.Signed":{"kind":"def","axioms":["propext"]}}}`)
 	if fidelity != "" {
 		writeFile(t, filepath.Join(root, "records", "fidelity.json"), fidelity)
 	}
@@ -52,20 +54,25 @@ func readFidelity(t *testing.T, root string) map[string]blueprint.Fidelity {
 func TestFidelityMissing(t *testing.T) {
 	all := map[string]bool{"F1": true, "F2": true, "F3": true, "F4": true, "F5": true, "F6": true, "F7": true}
 	two := []blueprint.Reviewer{{Name: "A", Group: "local", Date: "2026-12-01"}, {Name: "B", Group: "local", Date: "2026-12-02"}}
+	c := &blueprint.Signoff{Name: "C", Date: "2026-12-01"}
 	for _, tc := range []struct {
 		name string
 		stmt string
 		f    blueprint.Fidelity
 		want string // a part of the reasons; empty when the entry passes
 	}{
-		{"theorem F1 to F5", "MinimalModel.LocalExistence", blueprint.Fidelity{Class: "theorem", Checks: map[string]bool{"F1": true, "F2": true, "F3": true, "F4": true, "F5": true}}, ""},
+		{"theorem F1 to F5", "MinimalModel.LocalExistence", blueprint.Fidelity{Class: "theorem", Checks: map[string]bool{"F1": true, "F2": true, "F3": true, "F4": true, "F5": true}, F5: c}, ""},
+		{"F5 needs a comparer", "MinimalModel.LocalExistence", blueprint.Fidelity{Class: "theorem", Checks: map[string]bool{"F1": true, "F2": true, "F3": true, "F4": true, "F5": true}}, "F5 needs the name and the date"},
+		{"F5 needs a name", "MinimalModel.LocalExistence", blueprint.Fidelity{Class: "theorem", Checks: map[string]bool{"F1": true, "F2": true, "F3": true, "F4": true, "F5": true}, F5: &blueprint.Signoff{Date: "2026-12-01"}}, "F5 needs the name and the date"},
+		{"F5 needs a date", "MinimalModel.LocalExistence", blueprint.Fidelity{Class: "theorem", Checks: map[string]bool{"F1": true, "F2": true, "F3": true, "F4": true, "F5": true}, F5: &blueprint.Signoff{Name: "C", Date: "2026-13-01"}}, "F5 needs the name and the date"},
 		{"theorem without F4", "MinimalModel.LocalExistence", blueprint.Fidelity{Class: "theorem", Checks: map[string]bool{"F1": true, "F2": true, "F3": true, "F5": true}}, "F4 is not passed"},
 		{"top theorem needs F6", "MinimalModel.Castelnuovo", blueprint.Fidelity{Class: "theorem", Checks: map[string]bool{"F1": true, "F2": true, "F3": true, "F4": true, "F5": true}}, "F6 is not passed"},
 		{"F6 needs two reviewers", "MinimalModel.Castelnuovo", blueprint.Fidelity{Class: "theorem", Checks: all, Reviewers: two[:1]}, "two reviewers"},
-		{"top theorem with F6", "MinimalModel.Castelnuovo", blueprint.Fidelity{Class: "theorem", Checks: all, Reviewers: two}, ""},
+		{"top theorem with F6", "MinimalModel.Castelnuovo", blueprint.Fidelity{Class: "theorem", Checks: all, Reviewers: two, F5: c}, ""},
+		{"F6 needs dated reviewers", "MinimalModel.Castelnuovo", blueprint.Fidelity{Class: "theorem", Checks: all, Reviewers: []blueprint.Reviewer{two[0], {Name: "B", Group: "local"}}, F5: c}, "two reviewers with a name"},
 		{"open needs F7", "MinimalModel.Open", blueprint.Fidelity{Class: "open", Checks: map[string]bool{"F1": true, "F2": true, "F3": true, "F4": true, "F5": true, "F6": true}, Reviewers: two}, "F7 is not passed"},
 		{"open needs two groups", "MinimalModel.Open", blueprint.Fidelity{Class: "open", Checks: all, Reviewers: two}, "two groups"},
-		{"open with two groups", "MinimalModel.Open", blueprint.Fidelity{Class: "open", Checks: all, Reviewers: []blueprint.Reviewer{two[0], {Name: "B", Group: "lifting", Date: "2026-12-02"}}}, ""},
+		{"open with two groups", "MinimalModel.Open", blueprint.Fidelity{Class: "open", Checks: all, Reviewers: []blueprint.Reviewer{two[0], {Name: "B", Group: "lifting", Date: "2026-12-02"}}, F5: c}, ""},
 		{"unknown class", "MinimalModel.Open", blueprint.Fidelity{Class: "conjecture", Checks: all}, "is not one of"},
 	} {
 		got := strings.Join(tc.f.Missing(tc.stmt), "; ")
@@ -99,7 +106,8 @@ func TestFidelityF1(t *testing.T) {
 }
 
 func TestFidelityCommands(t *testing.T) {
-	const old = `{"MinimalModel.LocalExistence":{"class":"theorem","checks":{"F1":false,"F2":true,"F3":true,"F4":true},"pass":false}}`
+	const old = `{"MinimalModel.LocalExistence":{"class":"theorem","checks":{"F1":false,"F2":true,"F3":true,"F4":true},"pass":false},
+"MinimalModel.Signed":{"class":"theorem","checks":{"F1":true,"F2":true,"F3":true,"F4":false,"F5":true},"pass":false,"f5":{"name":"Ann Smith","date":"2026-11-30"}}}`
 	for _, tc := range []struct {
 		name  string
 		args  []string
@@ -110,14 +118,32 @@ func TestFidelityCommands(t *testing.T) {
 		{"no subcommand", nil, 2, "", nil},
 		{"unknown subcommand", []string{"frob"}, 2, "", nil},
 		{"list", []string{"list"}, 0, "MinimalModel.LocalExistence  theorem  not passed", nil},
-		{"list has no definition", []string{"list"}, 0, "5 statements", nil},
+		{"list has no definition", []string{"list"}, 0, "6 statements", nil},
 		{"show by tag", []string{"show", "MM00000002"}, 0, "needs: F1, F2, F3, F4, F5", nil},
 		{"show a top statement", []string{"show", "MinimalModel.Castelnuovo"}, 0, "also needs F6", nil},
 		{"show a definition", []string{"show", "MM00000005"}, 1, "", nil},
 		{"show an unknown name", []string{"show", "MinimalModel.Nothing"}, 1, "", nil},
-		{"set F5 passes", []string{"set", "MinimalModel.LocalExistence", "F5=true"}, 0, "pass: yes", func(t *testing.T, m map[string]blueprint.Fidelity) {
+		{"set F5 passes", []string{"set", "-comparer", "Ann Smith|2026-11-30", "MinimalModel.LocalExistence", "F5=true"}, 0, "F5 compared by: Ann Smith, 2026-11-30", func(t *testing.T, m map[string]blueprint.Fidelity) {
 			f := m["MinimalModel.LocalExistence"]
-			if !f.Pass || !f.Checks["F1"] || !f.Checks["F5"] {
+			if !f.Pass || !f.Checks["F1"] || !f.Checks["F5"] || f.F5 == nil || f.F5.Name != "Ann Smith" || f.F5.Date != "2026-11-30" {
+				t.Errorf("the entry is %+v", f)
+			}
+		}},
+		{"set F5 without a comparer", []string{"set", "MinimalModel.LocalExistence", "F5=true"}, 2, "", nil},
+		{"set a comparer without F5", []string{"set", "-comparer", "Ann Smith|2026-11-30", "MinimalModel.LocalExistence", "F2=true"}, 2, "", nil},
+		{"set a comparer with F5 false", []string{"set", "-comparer", "Ann Smith|2026-11-30", "MinimalModel.LocalExistence", "F5=false"}, 2, "", nil},
+		{"set a comparer with no date", []string{"set", "-comparer", "Ann Smith", "MinimalModel.LocalExistence", "F5=true"}, 2, "", nil},
+		{"set a comparer with no name", []string{"set", "-comparer", " |2026-11-30", "MinimalModel.LocalExistence", "F5=true"}, 2, "", nil},
+		{"set a comparer with a bad date", []string{"set", "-comparer", "Ann Smith|2026-02-30", "MinimalModel.LocalExistence", "F5=true"}, 2, "", nil},
+		{"set a comparer with a future date", []string{"set", "-comparer", "Ann Smith|2999-01-01", "MinimalModel.LocalExistence", "F5=true"}, 2, "", nil},
+		{"set a reviewer with a bad date", []string{"set", "-reviewer", "A|toric|2026-02-30", "-reviewer", "B|termination|2026-12-01", "MinimalModel.Castelnuovo", "F6=true"}, 2, "", nil},
+		{"set F5 false removes the sign-off", []string{"set", "MinimalModel.Signed", "F5=false"}, 0, "F5 is not passed", func(t *testing.T, m map[string]blueprint.Fidelity) {
+			if f := m["MinimalModel.Signed"]; f.F5 != nil || f.Checks["F5"] || f.Pass {
+				t.Errorf("the entry is %+v", f)
+			}
+		}},
+		{"set another check keeps the sign-off", []string{"set", "MinimalModel.Signed", "F4=true"}, 0, "F5 compared by: Ann Smith, 2026-11-30", func(t *testing.T, m map[string]blueprint.Fidelity) {
+			if f := m["MinimalModel.Signed"]; f.F5 == nil || !f.Checks["F5"] || !f.Pass {
 				t.Errorf("the entry is %+v", f)
 			}
 		}},
@@ -133,23 +159,23 @@ func TestFidelityCommands(t *testing.T) {
 				t.Errorf("the entry is %+v", f)
 			}
 		}},
-		{"set F1 of a sorry is false", []string{"set", "MinimalModel.Broken", "F2=true", "F3=true", "F4=true", "F5=true"}, 0, "F1 is not passed", func(t *testing.T, m map[string]blueprint.Fidelity) {
+		{"set F1 of a sorry is false", []string{"set", "-comparer", "Ann Smith|2026-11-30", "MinimalModel.Broken", "F2=true", "F3=true", "F4=true", "F5=true"}, 0, "F1 is not passed", func(t *testing.T, m map[string]blueprint.Fidelity) {
 			if f := m["MinimalModel.Broken"]; f.Pass || f.Checks["F1"] {
 				t.Errorf("the entry is %+v", f)
 			}
 		}},
-		{"set F6 with reviewers", []string{"set", "-reviewer", "A|toric|2026-12-01", "-reviewer", "B|termination|2026-12-02", "MinimalModel.Castelnuovo", "F2=true", "F3=true", "F4=true", "F5=true", "F6=true"}, 0, "pass: yes", func(t *testing.T, m map[string]blueprint.Fidelity) {
+		{"set F6 with reviewers", []string{"set", "-comparer", "Ann Smith|2026-11-30", "-reviewer", "A|toric|2026-12-01", "-reviewer", "B|termination|2026-12-02", "MinimalModel.Castelnuovo", "F2=true", "F3=true", "F4=true", "F5=true", "F6=true"}, 0, "pass: yes", func(t *testing.T, m map[string]blueprint.Fidelity) {
 			if f := m["MinimalModel.Castelnuovo"]; !f.Pass || len(f.Reviewers) != 2 {
 				t.Errorf("the entry is %+v", f)
 			}
 		}},
 		{"run one node", []string{"run", "-node", "MM00000002"}, 0, "F1 yes", func(t *testing.T, m map[string]blueprint.Fidelity) {
-			if f := m["MinimalModel.LocalExistence"]; !f.Checks["F1"] || f.Pass || len(m) != 1 {
+			if f := m["MinimalModel.LocalExistence"]; !f.Checks["F1"] || f.Pass || len(m) != 2 {
 				t.Errorf("the record is %+v", m)
 			}
 		}},
-		{"run all", []string{"run", "-all"}, 0, "checked 5 statements", func(t *testing.T, m map[string]blueprint.Fidelity) {
-			if len(m) != 5 || m["MinimalModel.Axiom"].Checks["F1"] || m["MinimalModel.Open"].Class != "open" {
+		{"run all", []string{"run", "-all"}, 0, "checked 6 statements", func(t *testing.T, m map[string]blueprint.Fidelity) {
+			if len(m) != 6 || m["MinimalModel.Axiom"].Checks["F1"] || m["MinimalModel.Open"].Class != "open" {
 				t.Errorf("the record is %+v", m)
 			}
 			for name, f := range m {
@@ -191,5 +217,34 @@ func TestCheckFindsAFalsePass(t *testing.T) {
 		if !strings.Contains(probs, want) {
 			t.Errorf("the check does not report %q:\n%s", want, probs)
 		}
+	}
+}
+
+func TestCheckFindsAnUnsignedCheck(t *testing.T) {
+	root := contentTree(t, `{
+"MinimalModel.LocalExistence":{"class":"theorem","checks":{"F1":true,"F5":true},"pass":false},
+"MinimalModel.Signed":{"class":"theorem","checks":{"F1":true,"F5":true},"pass":false,"f5":{"name":"Ann Smith","date":"30 November"}},
+"MinimalModel.Broken":{"class":"theorem","checks":{"F1":false,"F5":false},"pass":false,"f5":{"name":"Ann Smith","date":"2026-11-30"}},
+"MinimalModel.Axiom":{"class":"theorem","checks":{"F1":false,"F6":true},"pass":false,"reviewers":[{"name":"A","group":"toric","date":"2026-11-30"}]},
+"MinimalModel.Open":{"class":"open","checks":{"F1":true,"F6":true},"pass":false,"reviewers":[{"name":"A","group":"toric","date":"2026-11-30"},{"name":"B","group":"termination","date":""}]},
+"MinimalModel.Castelnuovo":{"class":"theorem","checks":{"F1":true,"F5":true,"F6":true},"pass":false,"f5":{"name":"Ann Smith","date":"2026-11-30"},"reviewers":[{"name":"A","group":"toric","date":"2026-11-30"},{"name":"B","group":"termination","date":"2026-12-01"}]}}`)
+	p, err := blueprint.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	probs := strings.Join(p.Check(), "\n")
+	for _, want := range []string{
+		"MinimalModel.LocalExistence: F5 is yes, but it has no sign-off",
+		"MinimalModel.Signed: F5 is yes, but the date \"30 November\" of the sign-off is not YYYY-MM-DD",
+		"MinimalModel.Broken: it has a sign-off of F5, but F5 is no",
+		"MinimalModel.Axiom: F6 is yes, but it has fewer than two reviewers",
+		"MinimalModel.Open: F6 is yes, but the date \"\" of the reviewer B is not YYYY-MM-DD",
+	} {
+		if !strings.Contains(probs, want) {
+			t.Errorf("the check does not report %q:\n%s", want, probs)
+		}
+	}
+	if strings.Contains(probs, "MinimalModel.Castelnuovo") {
+		t.Errorf("the check reports a signed entry:\n%s", probs)
 	}
 }
