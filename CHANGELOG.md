@@ -13,6 +13,11 @@ All changes that a user can see are in this file. The format follows Keep a Chan
 - F5 counts for `pass` only with a sign-off that has a name and a date, and F6 counts only with two reviewers that have a name, a group and a date. `mmp check` reports an entry with F5 yes and no complete sign-off, an entry with a sign-off of F5 and F5 no, and an entry with F6 yes and fewer than two complete reviewers, whatever the class. Before, an F5 yes needed no name, and the reviewers of F6 were checked only by `mmp fidelity set`.
 - The dates of `-reviewer` and `-comparer` must be real dates, not after today. Before, `-reviewer` took any text of the form `NNNN-NN-NN`.
 
+### Fixed
+
+- The trust report uses the names of mmp-lean for the top theorems of milestone S4: `MinimalModel.Toric.Fan.IsExtremalRay.flipExists` (the existence of toric flips), `MinimalModel.Toric.not_exists_infinite_toricStep` (the termination of the toric program) and `MinimalModel.toricMMP` (S39, the proof of the pinned statement `MinimalModel.ToricMMP`). The names `MinimalModel.Toric.flipExists`, `MinimalModel.Toric.terminationOfFlips` and `MinimalModel.Toric.mmp` of spec 14.2 do not exist in mmp-lean.
+- Q2 of a top theorem reads its proof in the record of the build also when no node of the map names the proof, so a proved theorem with no node of its own no longer reads as missing from the record.
+
 ## v0.0.20 - 2026-11-30
 
 ## v0.0.19 - 2026-11-30
