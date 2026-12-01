@@ -12,6 +12,7 @@ All changes that a user can see are in this file. The format follows Keep a Chan
 
 ### Changed
 
+- The trust report names the S4 top theorems by their proofs of the pinned statements of tamnd/mmp-lean#135: `MinimalModel.Toric.toricFlipExists` proves `MinimalModel.Toric.ToricFlipExists` (the existence of toric flips), and `MinimalModel.Toric.toricTermination` proves `MinimalModel.Toric.ToricTermination` (the termination of the toric program). So Q5 of both rows reads the fidelity entry of the pinned statement, and the check of F6 counts them as top statements.
 - F5 counts for `pass` only with a sign-off that has a name and a date, and F6 counts only with two reviewers that have a name, a group and a date. `mmp check` reports an entry with F5 yes and no complete sign-off, an entry with a sign-off of F5 and F5 no, and an entry with F6 yes and fewer than two complete reviewers, whatever the class. Before, an F5 yes needed no name, and the reviewers of F6 were checked only by `mmp fidelity set`.
 - The dates of `-reviewer` and `-comparer` must be real dates, not after today. Before, `-reviewer` took any text of the form `NNNN-NN-NN`.
 
