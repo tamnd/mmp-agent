@@ -56,6 +56,8 @@ func TestLabCommands(t *testing.T) {
 		{name: "list a spec", spec: true, node: "MM00000001", args: []string{"list"}, code: 0, out: "e2-small.yaml  E2  MM00000001"},
 		{name: "list a spec with no code", spec: true, node: "MM00000001", args: []string{"list"}, code: 0, out: "E1  no code yet"},
 		{name: "spec E2", args: []string{"spec", "E2"}, code: 0, out: "experiment: E2"},
+		{name: "spec E9", args: []string{"spec", "E9"}, code: 0, out: "experiment: E9"},
+		{name: "run E9 with no spec", args: []string{"run", "E9"}, code: 1},
 		{name: "spec E11", args: []string{"spec", "E11"}, code: 2},
 		{name: "spec E1 has no code", args: []string{"spec", "E1"}, code: 1},
 		{name: "run E2 with no spec", args: []string{"run", "E2"}, code: 1},
@@ -128,6 +130,15 @@ func TestLabCommands(t *testing.T) {
 		}
 		if tc.check != nil {
 			tc.check(t, root)
+		}
+	}
+}
+
+func TestResolveSpecNamesTheExampleFile(t *testing.T) {
+	root := labTree(t, false, "MM00000001")
+	for id, file := range map[string]string{"E2": "e2-cyclic-quotient-mld-3.yaml", "E9": "e9-toric-mmp-3.yaml"} {
+		if _, err := resolveSpec(root, id); err == nil || !strings.Contains(err.Error(), "mmp lab spec "+id+" > ") || !strings.Contains(err.Error(), file) {
+			t.Errorf("%s with no spec gives %v, want a hint with %s", id, err, file)
 		}
 	}
 }

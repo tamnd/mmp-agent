@@ -27,7 +27,7 @@ type Experiment struct {
 	Runnable bool // mmp lab run has code for it
 }
 
-// Experiments are the experiments of spec 13.3. Only E2 has code yet.
+// Experiments are the experiments of spec 13.3. E2 and E9 have code.
 var Experiments = []Experiment{
 	{"E1", "baskets and plurigenera of 3-folds of general type, and the volume bound 1/1680", "R1", false},
 	{"E2", "toric mlds and enc germs: the simplicial germs and the cyclic quotients of dimension 3 and 4", "R3, R4", true},
@@ -37,7 +37,7 @@ var Experiments = []Experiment{
 	{"E6", "the cone conjecture for one deformation class of Calabi-Yau 3-folds", "R6", false},
 	{"E7", "F-purity and the mlds of quotient germs in characteristic p", "R7", false},
 	{"E8", "the explicit termination bounds of Han-Liu-Zhuang in dimension at most 4", "R4", false},
-	{"E9", "random runs of the toric MMP in dimension 3 and 4", "R3, library", false},
+	{"E9", "random runs of the toric MMP with scaling in dimension 3 and 4", "R3, library", true},
 	{"E10", "the explicit identities and numbers of each new claim of route R1", "R1", false},
 }
 
@@ -56,15 +56,18 @@ const Tool = "mmp"
 
 // Spec is a lab job, spec 13.2.
 type Spec struct {
-	Name       string   `yaml:"name"`
-	Experiment string   `yaml:"experiment"`
-	Question   string   `yaml:"question"`
-	Tool       string   `yaml:"tool"`
-	Node       string   `yaml:"node"`
-	Nodes      []string `yaml:"nodes,omitempty"`
-	Inputs     E2Inputs `yaml:"inputs"`
-	Outputs    []string `yaml:"outputs"`
-	Notes      string   `yaml:"notes,omitempty"`
+	Name       string    `yaml:"name"`
+	Experiment string    `yaml:"experiment"`
+	Question   string    `yaml:"question"`
+	Tool       string    `yaml:"tool"`
+	Node       string    `yaml:"node"`
+	Nodes      []string  `yaml:"nodes,omitempty"`
+	RawInputs  yaml.Node `yaml:"inputs"`
+	Outputs    []string  `yaml:"outputs"`
+	Notes      string    `yaml:"notes,omitempty"`
+
+	Inputs   E2Inputs `yaml:"-"` // the inputs of a spec of E2
+	E9Inputs E9Inputs `yaml:"-"` // the inputs of a spec of E9
 
 	Path string `yaml:"-"` // the file of the spec
 	Hash string `yaml:"-"` // the sha256 of the bytes of the file
@@ -95,10 +98,38 @@ func ParseSpec(path string, data []byte) (*Spec, error) {
 	case strings.TrimSpace(s.Question) == "" || s.Node == "":
 		return nil, fmt.Errorf("%s: the spec needs a question and a node", path)
 	}
-	if err := s.Inputs.check(); err != nil {
+	var err error
+	switch s.Experiment {
+	case "E9":
+		if err = decodeInputs(&s.RawInputs, &s.E9Inputs); err == nil {
+			err = s.E9Inputs.check()
+		}
+	default:
+		if err = decodeInputs(&s.RawInputs, &s.Inputs); err == nil {
+			err = s.Inputs.check()
+		}
+	}
+	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return &s, nil
+}
+
+// decodeInputs decodes the inputs of a spec into the inputs of its experiment, with no unknown field.
+func decodeInputs(node *yaml.Node, v any) error {
+	if node.Kind == 0 {
+		return errors.New("the spec has no inputs")
+	}
+	data, err := yaml.Marshal(node)
+	if err != nil {
+		return err
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("inputs: %w", err)
+	}
+	return nil
 }
 
 // LoadSpec reads a spec file.
@@ -123,6 +154,35 @@ inputs:
 outputs: [germs.json, indices.json, summary.md]
 notes: E2 in Go, with no container and no network. This spec covers the isolated cyclic quotient germs, the default family cyclic. The input family simplicial, with dimension 3, covers every simplicial toric 3-fold germ. It has no Lean certificate yet (13.4).
 `
+
+// SpecE9 is the spec of E9 that mmp lab spec E9 prints. A person copies it to lab/specs/ of the content repository.
+const SpecE9 = `name: e9-toric-mmp-3
+experiment: E9
+question: For 10000 random projective simplicial toric 3-folds, does the toric MMP with scaling of an ample divisor end at a Mori fibre space, with each step a divisorial contraction or a flip of type (2,2) whose next model is a projective simplicial fan, and how many steps, flips and ends of each kind are there?
+tool: mmp
+node: MMAWP4SA44 # ToricMMP
+nodes: [MMF21K27F6, MMQE0PF3MJ] # ToricFlip, ToricTermination
+inputs:
+  dimension: 3
+  runs: 10000
+  seed: 1
+  rays: 10
+  max_coord: 3
+  list_runs: 50
+outputs: [runs.json, stats.json, summary.md]
+notes: E9 in Go, with no container and no network. A fan is the normal fan of a random polytope with at most 10 facets and normals in [-3, 3]^3, so H, the sum of the heights times the divisors, is ample. runs.json lists the first 50 runs in full, as the lists of fans of spec 13.5, and stats.json counts all of them. The run takes about a second. The dimension 4 is the same spec with dimension 4. The steps have no Lean check yet (S39), and the run does not compare with Yasuda 2603.13703 (13.4).
+`
+
+// ExampleSpec returns the spec that mmp lab spec prints for an experiment with code, and the name of its file in lab/specs; ok is false for the other experiments.
+func ExampleSpec(id string) (file, text string, ok bool) {
+	switch id {
+	case "E2":
+		return "e2-cyclic-quotient-mld-3.yaml", SpecE2, true
+	case "E9":
+		return "e9-toric-mmp-3.yaml", SpecE9, true
+	}
+	return "", "", false
+}
 
 // Record is record.json of a run. The site reads the fields of site.LabRecord, and the other fields make the run reproducible.
 type Record struct {
@@ -207,6 +267,19 @@ func Run(s *Spec, opt Options) (*Record, error) {
 	var files map[string][]byte
 	var summary func() string
 	switch {
+	case s.Experiment == "E9":
+		res, err := RunE9(s.E9Inputs)
+		if err != nil {
+			return nil, err
+		}
+		rec.Seed = s.E9Inputs.Seed
+		rec.Mismatches, rec.Gaps = res.Mismatches(), res.Gaps()
+		rec.Result = e9Result(res)
+		files = map[string][]byte{
+			"runs.json":  marshalLines(res.Runs),
+			"stats.json": marshal(res.Stats),
+		}
+		summary = func() string { return e9Summary(s, rec, res) }
 	case s.Inputs.Simplicial() && s.Inputs.Dimension == 4:
 		res, err := RunE2Simplicial4(s.Inputs)
 		if err != nil {

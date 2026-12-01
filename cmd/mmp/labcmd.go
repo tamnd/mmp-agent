@@ -106,7 +106,8 @@ func resolveSpec(content, arg string) (string, error) {
 		if e := lab.FindExperiment(arg); !e.Runnable {
 			return "", fmt.Errorf("mmp has no code for experiment %s yet", arg)
 		}
-		return "", fmt.Errorf("lab/specs has no spec of %s; write one with: mmp lab spec %s > %s", arg, arg, filepath.Join(content, "lab", "specs", "e2-cyclic-quotient-mld-3.yaml"))
+		file, _, _ := lab.ExampleSpec(arg)
+		return "", fmt.Errorf("lab/specs has no spec of %s; write one with: mmp lab spec %s > %s", arg, arg, filepath.Join(content, "lab", "specs", file))
 	}
 	return "", fmt.Errorf("lab/specs has %d specs of %s (%s); name the file", len(paths), arg, strings.Join(paths, ", "))
 }
@@ -119,7 +120,7 @@ func labRun(args []string, stdout, stderr io.Writer) error {
 	force := fs.Bool("force", false, "replace a run with the same id")
 	host := fs.String("host", "", "the name of the host in the record (default: the operating system and the architecture, so that the record does not show the name of the machine)")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: mmp lab run [flags] <spec.yaml | E2>")
+		fmt.Fprintln(stderr, "Usage: mmp lab run [flags] <spec.yaml | E2 | E9>")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -178,7 +179,11 @@ func labSpec(args []string, stdout, stderr io.Writer) error {
 	case !e.Runnable:
 		return fmt.Errorf("mmp has no code for experiment %s yet", e.ID)
 	}
-	_, err := io.WriteString(stdout, lab.SpecE2)
+	_, text, ok := lab.ExampleSpec(fs.Arg(0))
+	if !ok {
+		return fmt.Errorf("mmp has code for experiment %s but no spec of it to print", fs.Arg(0))
+	}
+	_, err := io.WriteString(stdout, text)
 	return err
 }
 
