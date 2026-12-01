@@ -132,7 +132,13 @@ MIT. See [LICENSE](LICENSE). The files in `site/assets/` come from Math 2.0. See
 | open | F1 to F7. The two reviewers of F6 must be from two groups. |
 | claimed | F1 to F7, as for open. |
 
-F1 is computed from `records/lean.json`: the declaration is in the record, it has no `sorry`, and it uses the standard axioms only. A person or a role sets F2 to F7 with `mmp fidelity set`. F6 needs two reviewers, given with `-reviewer "name|group|YYYY-MM-DD"`. `mmp check` reports an entry that says `pass` but does not have the checks of its class.
+F1 is computed from `records/lean.json`: the declaration is in the record, it has no `sorry`, and it uses the standard axioms only. A person or a role sets F2 to F7 with `mmp fidelity set`. F5 (the round trip) is a person's comparison, so `F5=true` needs the name of that person and the date, given with `-comparer "name|YYYY-MM-DD"`. They go into the field `f5` of the entry, and `F5=false` removes them. F6 needs two reviewers, given with `-reviewer "name|group|YYYY-MM-DD"`. A date must be a real date and not after today. For example:
+
+```
+mmp fidelity set -comparer "Jane Doe|2026-12-01" MinimalModel.Castelnuovo F5=true
+```
+
+`mmp check` reports an entry that says `pass` but does not have the checks of its class, an entry with F5 yes and no name or date in `f5`, an entry with `f5` and F5 no, and an entry with F6 yes and fewer than two reviewers with a name, a group and a date.
 
 ## The trust report
 

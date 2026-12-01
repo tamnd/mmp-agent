@@ -4,6 +4,15 @@ All changes that a user can see are in this file. The format follows Keep a Chan
 
 ## Unreleased
 
+### Added
+
+- `mmp fidelity set -comparer "name|YYYY-MM-DD"` records the person who compared the round trip of check F5 (spec 06.3) with the docstring, and the date, in the new field `f5` of the entry of `records/fidelity.json`. `F5=true` needs `-comparer`, `-comparer` needs `F5=true`, and `F5=false` removes the sign-off. `mmp fidelity show` prints the sign-off.
+
+### Changed
+
+- F5 counts for `pass` only with a sign-off that has a name and a date, and F6 counts only with two reviewers that have a name, a group and a date. `mmp check` reports an entry with F5 yes and no complete sign-off, an entry with a sign-off of F5 and F5 no, and an entry with F6 yes and fewer than two complete reviewers, whatever the class. Before, an F5 yes needed no name, and the reviewers of F6 were checked only by `mmp fidelity set`.
+- The dates of `-reviewer` and `-comparer` must be real dates, not after today. Before, `-reviewer` took any text of the form `NNNN-NN-NN`.
+
 ## v0.0.20 - 2026-11-30
 
 ## v0.0.19 - 2026-11-30
