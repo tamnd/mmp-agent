@@ -38,6 +38,7 @@ mmp paper add -key FS04 -id T5-04 -title "..." -tier T5 -why "..." -expert-statu
 mmp lab list                   # the experiments of spec 13.3, the specs of lab/specs and the runs of lab/runs
 mmp lab spec E2 > lab/specs/e2-cyclic-quotient-mld-3.yaml   # the spec of E2
 mmp lab run E2                 # run the spec of E2 and write lab/runs/<id>/
+mmp lab spec E9 > lab/specs/e9-toric-mmp-3.yaml   # the spec of E9
 mmp lab show <run id>          # the record and the summary of a run
 mmp claim add -date 2026-11-26 arXiv:2610.09270   # write a fresh claim record claims/arXiv-2610-09270.yaml
 mmp claim list                 # the claim records of claims/, with their status and parts
@@ -175,11 +176,13 @@ The site shows the steps, the exit records and the open findings on `/audit/`, a
 
 `mmp lab run` runs a spec of `lab/specs/` and writes `lab/runs/<id>/` with `record.json`, `summary.md` and the outputs. The id is the date, the name of the spec and the first 8 characters of the sha256 of the spec. The record has the hash of each file, the commit of mmp and the wall time, so a run is reproducible. The command does not replace a run unless you give `-force`, and it exits with code 1 when an output contradicts a prediction.
 
-Only E2 has code yet. It lists the isolated cyclic quotient germs 1/r(a_1, ..., a_n) of dimension 3 or 4 up to a maximum index, and computes the mld at the origin of each germ from the ages of the points of the box (the criterion of Reid and Tai). In dimension 3 it checks two known results: the terminal lemma of Morrison and Stevens (a germ is terminal if and only if two weights add to 0 mod r), and the mld 1 + 1/r of a terminal germ. In dimension 4 it records the counts and the mld values for Target T, with no prediction. The run of dimension 3 up to index 200 takes about 10 seconds and finds no mismatch in 199,746 germs.
+E2 and E9 have code. E2 lists the isolated cyclic quotient germs 1/r(a_1, ..., a_n) of dimension 3 or 4 up to a maximum index, and computes the mld at the origin of each germ from the ages of the points of the box (the criterion of Reid and Tai). In dimension 3 it checks two known results: the terminal lemma of Morrison and Stevens (a germ is terminal if and only if two weights add to 0 mod r), and the mld 1 + 1/r of a terminal germ. In dimension 4 it records the counts and the mld values for Target T, with no prediction. The run of dimension 3 up to index 200 takes about 10 seconds and finds no mismatch in 199,746 germs.
 
 The family `simplicial` (`family: simplicial` in the inputs) lists every simplicial toric germ $\mathbb{C}^n/G$ of dimension 3 or 4, cyclic or not, isolated or not, with $G$ of order $r$ up to `max_index`, once up to a permutation of the coordinates. In dimension 4 it checks its isolated cyclic germs against the family `cyclic` and its germs with a zero coordinate against the 3-fold germs times a line, germ for germ, and it records the Gorenstein index of each germ.
 
-What the run does not do:
+E9 runs the toric MMP with scaling on random projective simplicial toric varieties of dimension 3 or 4 (spec 13.4). Run i draws, from the seed and i, random primitive vectors and heights, and takes the normal fan of the polytope they cut out, so the divisor H of the heights is ample; it draws again until the fan is complete and simplicial. The program contracts at each model the extremal ray where K + tH is zero, with t the threshold of the scaling, and reads the step from the relation of the ray: a Mori fibre space, a divisorial contraction or a flip of type (|alpha|, |beta|). It checks each model and step: the fan is complete and simplicial, K + tH is nef, the thresholds do not increase, the walls of the ray and the flipped walls are where Reid's toric Mori theory puts them, the Picard number drops by one at a divisorial contraction only, a flip of a 3-fold has type (2,2), the next model has the ample divisor (1 + e) K + tH when K + tH is zero only on the ray, and the run ends at a Mori fibre space. `runs.json` lists the fans, ample divisors and steps of the first `list_runs` runs, and `stats.json` counts the steps, the flip types, the lengths and the ends. 10,000 runs take about a second in dimension 3 and two seconds in dimension 4. E9 does not run the fans through the Lean toric code yet (the F2 instances of S39), does not compare with Yasuda 2603.13703, and does not read the toric lists of spec 13.2.
+
+What the run of E2 does not do:
 
 - It runs no Magma, Macaulay2 or other tool of spec 13.1, and it uses no container with pinned images.
 - It covers only the simplicial toric germs, not the germs that are not simplicial.
