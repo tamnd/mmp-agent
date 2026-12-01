@@ -157,7 +157,8 @@ func TestTrust(t *testing.T) {
 }
 
 func TestTrustTopTheorems(t *testing.T) {
-	root := trustTree(t, goodCommit, "")
+	root := trustTree(t, goodCommit, `,
+"MinimalModel.Toric.Fan.IsExtremalRay.flipExists":{"kind":"theorem","axioms":`+cleanAxioms+`}`)
 	writeFile(t, filepath.Join(root, "records", "fidelity.json"), `{"MinimalModel.Castelnuovo":{"class":"theorem","checks":{"F1":true,"F2":true,"F3":true,"F4":true,"F5":true},"pass":false}}`)
 	var out, errb strings.Builder
 	if got := run([]string{"trust", "-content", root}, &out, &errb); got != 0 {
@@ -176,6 +177,10 @@ func TestTrustTopTheorems(t *testing.T) {
 		if th.Node != "MM00000001" || th.Status != "proved" || th.Checks[0].State != "yes" || th.Checks[1].State != "open" {
 			t.Errorf("the row of castelnuovo is %+v", th)
 		}
+	}
+	// No node names the flip theorem, but the record of the build has its proof.
+	if !strings.Contains(out.String(), "MinimalModel.Toric.Fan.IsExtremalRay.flipExists  S4  - not in the map  Q2 yes, Q5 not run") {
+		t.Errorf("Q2 of the flip theorem does not read the record:\n%s", out.String())
 	}
 	if !found || !strings.Contains(out.String(), "MinimalModel.Surface.castelnuovo  S5  MM00000001 proved  Q2 yes, Q5 open") {
 		t.Errorf("no row for castelnuovo:\n%s", out.String())

@@ -245,7 +245,7 @@ func buildTrust(in trustInput) trustReport {
 	set("Q9", state, note)
 	set("Q10", answerNotRun, "A person answers this row from the letter and the answer in each claim record. mmp trust does not read the letters.")
 	rep.Checks = rows
-	rep.Theorems = topTheorems(p, rep.Decls)
+	rep.Theorems = topTheorems(p)
 	return rep
 }
 
@@ -451,8 +451,8 @@ func hypothesisRow(p *blueprint.Project) (string, string) {
 	return answerOpen, strings.Join(parts, ". ") + ". A person checks the expert status of each source."
 }
 
-// topTheorems returns the rows of each top theorem of spec 14.2: the axioms of its proof and the fidelity of its statement.
-func topTheorems(p *blueprint.Project, decls []trustDecl) []trustTheorem {
+// topTheorems returns the rows of each top theorem of spec 14.2: the axioms of its proof and the fidelity of its statement. Q2 reads the proof in the record of the build, also when no node names it.
+func topTheorems(p *blueprint.Project) []trustTheorem {
 	var out []trustTheorem
 	for _, t := range blueprint.TopTheorems {
 		tt := trustTheorem{Theorem: t.Theorem, Statement: t.Statement, Milestone: t.Milestone, Status: "not in the map"}
@@ -466,17 +466,22 @@ func topTheorems(p *blueprint.Project, decls []trustDecl) []trustTheorem {
 			tt.Node, tt.Status = node.Tag, node.Status
 		}
 		q2 := site.TrustCheck{ID: "Q2", Question: "Which axioms does the theorem use?", State: answerNotRun, Note: "The record of the build has no proof " + t.Theorem + "."}
-		for _, d := range decls {
-			if d.Name != t.Theorem || d.Role != "proof" || !d.Found {
-				continue
-			}
-			switch {
-			case len(d.Other) > 0:
-				q2.State, q2.Note = answerNo, "The proof uses "+strings.Join(d.Other, ", ")+"."
-			case d.Sorry:
-				q2.State, q2.Note = answerNotRun, "The proof depends on sorry."
-			default:
-				q2.State, q2.Note = answerYes, "The proof uses "+axiomList(d.Axioms)+"."
+		if p.Lean != nil {
+			if d, ok := p.Lean.Decls[t.Theorem]; ok {
+				var other []string
+				for _, a := range nonStandard(d) {
+					if a != "sorryAx" {
+						other = append(other, a)
+					}
+				}
+				switch {
+				case len(other) > 0:
+					q2.State, q2.Note = answerNo, "The proof uses "+strings.Join(other, ", ")+"."
+				case d.Sorry():
+					q2.State, q2.Note = answerNotRun, "The proof depends on sorry."
+				default:
+					q2.State, q2.Note = answerYes, "The proof uses "+axiomList(d.Axioms)+"."
+				}
 			}
 		}
 		q5 := site.TrustCheck{ID: "Q5", Question: "Does the statement mean what the docstring says?", State: answerNotRun, Note: "records/fidelity.json has no entry for the statement."}
