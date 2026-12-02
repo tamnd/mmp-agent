@@ -4,6 +4,8 @@ All changes that a user can see are in this file. The format follows Keep a Chan
 
 ## Unreleased
 
+## v0.0.21 - 2026-12-02
+
 ### Added
 
 - The lab experiment E9 of spec 13.4: `mmp lab run` runs the toric MMP with scaling on random projective simplicial toric varieties of dimension 3 or 4. Each run draws random primitive vectors and heights, takes the normal fan of their polytope, so the divisor H of the heights is ample, and runs the K-MMP with scaling of H. It reads each step from the relation of the contracted ray, a divisorial contraction or a flip of type (|alpha|, |beta|), until a Mori fibre space, and it checks each model and step against Reid's toric Mori theory: the fans are complete and simplicial, K + tH is nef and the thresholds do not increase, the flipped walls have the class -R, the Picard number drops at a divisorial contraction only, a 3-fold flip has type (2,2), the next model is projective when K + tH is zero only on the ray, and each run ends at a Mori fibre space. `runs.json` lists the fans, ample divisors and steps of the first `list_runs` runs, as the data of a later Lean check, and `stats.json` counts the steps, flip types, lengths and ends. Hand cases, among them a flip followed by a divisorial contraction, check the program. `mmp lab spec E9` prints a spec of 10,000 runs in dimension 3. The comparison with the Lean toric code (the F2 instances of S39) and with Yasuda 2603.13703, and the family `lists` of the toric lists, are not written yet.
